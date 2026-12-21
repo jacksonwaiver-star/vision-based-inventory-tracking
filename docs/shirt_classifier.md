@@ -57,3 +57,42 @@ python -m unittest discover -s tests -p "test_shirt_classifier.py" -v
 The offline tests cover transparency, padding, crop selection, training labels and checkpoint class order. A separate test verifies the ResNet-18 output shape and frozen backbone if PyTorch and TorchVision are installed. Actual training and accuracy evaluation require your labeled photos.
 
 References: [TorchVision ResNet-18](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html) and [PyTorch transfer learning](https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html).
+
+## Reusable modules and experimentation
+
+The original training and prediction commands and checkpoint format still work. Implementation is split into:
+
+- `ml/classifier/config.py`: shared paths and model constants.
+- `ml/classifier/data.py`: transparent image preprocessing and data loaders.
+- `ml/classifier/model.py`: ResNet-18, trainable layers, optimizer and checkpoint metadata.
+- `ml/classifier/training.py`: training/validation and checkpoint saving, with an optional epoch callback.
+- `ml/classifier/inference.py`: checkpoint loading and predictions.
+- `ml/classifier/tracking.py`: optional MLflow experiment orchestration.
+- `ml/shirt_classifier.py`: CLI and compatibility imports.
+
+Configure a fresh run with `--learning-rate`, `--backbone-learning-rate` and `--trainable-stage head|layer4`. The default is still the frozen-backbone baseline. To fine-tune the last residual stage after a baseline run, use a new checkpoint path:
+
+```powershell
+python ml/shirt_classifier.py train --trainable-stage layer4 --initial-checkpoint local_images/models/shirt_classifier.pt --checkpoint local_images/models/shirt_classifier_finetuned.pt
+```
+
+Fine-tuning uses separate learning rates for the head (0.001) and unfrozen backbone (0.0001), retains batch normalization running statistics, and starts a new optimizer. Class names and order must match the original checkpoint.
+
+### Jupyter and local MLflow
+
+Run from the project root:
+
+```powershell
+python -m pip install -r ml/requirements-experiments.txt
+mlflow server --backend-store-uri sqlite:///local_images/mlflow.db --artifacts-destination ./local_images/mlflow_artifacts --host 127.0.0.1 --port 5000
+```
+
+Leave the tracking server running. In VS Code, open `notebooks/experimentation.ipynb` with the same Python environment. Run the setup and configuration cells, then the baseline experiment. You can change settings and train fresh experiments, or run the optional fine-tuning cell with a baseline checkpoint. Watch the metrics in [MLflow](http://127.0.0.1:5000). Each run logs hyperparameters, epoch metrics, best validation metrics, the best model checkpoint and its JSON history. No private images or model artifacts are committed; these outputs are stored in the Git-ignored `local_images/` directory. MLflow is an optional dependency and is not required for the original CLI.
+
+Compare results using the same split and seed, and retain a separate final held-out test set. Do not treat validation results as an unbiased final estimate after selecting a model.
+
+Run the classifier and tracking tests with:
+
+```powershell
+python -m unittest discover -s tests -p "test_shirt_classifier*.py" -v
+```
