@@ -8,8 +8,7 @@
 *.pfx
 id_rsa
 id_ed25519
-secrets/*
-!secrets/.gitkeep
+secrets/
 
 # Downloaded images
 local_images/*
