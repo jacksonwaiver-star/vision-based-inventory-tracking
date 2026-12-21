@@ -1,0 +1,1 @@
+"""Laundry inventory backend."""
