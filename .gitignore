@@ -1,0 +1,28 @@
+# Local credentials and configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+secrets/
+
+# Downloaded images
+local_images/*
+!local_images/.gitkeep
+
+# Python-generated files and environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Local editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db
