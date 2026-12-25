@@ -1,6 +1,7 @@
 # Local credentials and configuration
 .env
 .env.*
+/devices/button.env
 !.env.example
 *.pem
 *.key

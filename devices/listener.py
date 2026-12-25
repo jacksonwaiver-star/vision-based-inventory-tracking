@@ -43,15 +43,17 @@ class PressFilter:
     """Ignore repeat advertisements for the same physical button press."""
 
     def __init__(self):
-        self.last_packet_id = None
+        self.recent_packets = {}
         self.last_event = None
         self.last_time = float("-inf")
 
     def is_new(self, packet_id, event, now):
         if packet_id is not None:
-            if packet_id == self.last_packet_id:
+            # Repeated broadcasts can arrive after a different press.
+            # The one-byte packet ID eventually wraps or resets.
+            if now - self.recent_packets.get(packet_id, float("-inf")) < 30:
                 return False
-            self.last_packet_id = packet_id
+            self.recent_packets[packet_id] = now
         elif event == self.last_event and now - self.last_time < 1.6:
             # Fallback for devices that omit the optional packet ID.
             # Shelly advertises a button event for about 1.5 seconds.
@@ -87,7 +89,7 @@ async def main(args):
     from bleak import BleakScanner
 
     press_filter = PressFilter()
-    camera_task = None
+    pending = asyncio.Queue(maxsize=10)
 
     async def take_picture():
         print("Single press detected. Starting camera...", flush=True)
@@ -104,8 +106,6 @@ async def main(args):
             print(f"Could not run camera script: {exc}", flush=True)
 
     def on_advertisement(device, advertisement):
-        nonlocal camera_task
-
         if args.address and device.address.upper() != args.address:
             return
 
@@ -138,11 +138,10 @@ async def main(args):
             print("Single press detected (test mode).", flush=True)
             return
 
-        if camera_task is not None and not camera_task.done():
-            print("Camera is busy; ignoring this press.", flush=True)
-            return
-
-        camera_task = asyncio.create_task(take_picture())
+        try:
+            pending.put_nowait(packet_id)
+        except asyncio.QueueFull:
+            print("Camera queue full, skipping press.", flush=True)
 
     if args.discover:
         print("Discovering BTHome devices. Press your Shelly button.", flush=True)
@@ -152,7 +151,10 @@ async def main(args):
         print(f"Listening for single presses from {args.address}.", flush=True)
 
     async with BleakScanner(detection_callback=on_advertisement):
-        await asyncio.Event().wait()
+        while True:
+            await pending.get()
+            await take_picture()
+            pending.task_done()
 
 
 if __name__ == "__main__":
