@@ -1,0 +1,12 @@
+[Unit]
+Description=Take a photo on a Shelly BLU single press
+
+[Service]
+WorkingDirectory=%h/button-camera
+EnvironmentFile=%h/button-camera/button.env
+ExecStart=/usr/bin/python3 -u listener.py --address ${BUTTON_ADDRESS}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
